@@ -11,6 +11,6 @@ jobs:
         with: {distribution: temurin, java-version: '17'}
       - run: sudo apt-get update && sudo apt-get install -y autoconf automake libtool libtool-bin pkg-config zlib1g-dev libffi-dev libssl-dev cmake zip unzip
       - run: pip install buildozer cython==0.29.36 setuptools
-      - run: buildozer -v android debug
+      - run: yes | buildozer -v android debug
       - uses: actions/upload-artifact@v4
         with: {name: apk, path: bin/*.apk} 
