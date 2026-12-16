@@ -1,4 +1,5 @@
 [app]
+p4a.branch = master
 title = Pocket Modeller
 package.name = pocketmodeller
 package.domain = org.example
