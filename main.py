@@ -5,6 +5,7 @@ from kivy.graphics import Color, Mesh, Line
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.label import Label
+from kivy.uix.spinner import Spinner
 from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 from kivy.utils import platform
@@ -46,11 +47,40 @@ class View(Widget):
 class Modeller(App):
     def build(s):
         s.scene=[]; s.sel=-1; s.url=''
+        s.tile_presets={
+            'Rectangular paving slab': (600,300,80),
+            'Rectangular brick': (200,100,60),
+            'Large concrete slab': (900,600,100),
+            'Square tile': (300,300,50),
+            'Custom box': (600,300,80),
+        }
         root=BoxLayout(orientation='vertical'); s.view=View(s)
         s.status=Label(text='Drag to orbit', size_hint_y=.06)
         s.link=TextInput(hint_text='https://your-relay/KEY', multiline=False, size_hint_y=.07)
         s.link.bind(on_text_validate=lambda w: s.connect(w.text))
-        root.add_widget(s.link); root.add_widget(s.view); root.add_widget(s.status)
+        root.add_widget(s.link)
+
+        # Tile presets and editable dimensions (millimetres).
+        tile_row=BoxLayout(size_hint_y=.105, spacing=2, padding=1)
+        s.tile_spinner=Spinner(text='Rectangular paving slab', values=tuple(s.tile_presets),
+                               size_hint_x=.39, font_size='13sp')
+        def dimension_field(label, value):
+            column=BoxLayout(orientation='vertical', size_hint_x=.15, spacing=0)
+            column.add_widget(Label(text=label, size_hint_y=.38, font_size='10sp'))
+            field=TextInput(text=str(value), multiline=False, input_filter='float',
+                            size_hint_y=.62, font_size='14sp')
+            column.add_widget(field)
+            return column,field
+        w_col,s.tile_w=dimension_field('W mm',600)
+        d_col,s.tile_d=dimension_field('D mm',300)
+        h_col,s.tile_h=dimension_field('H mm',80)
+        tile_add=Button(text='Add Tile', size_hint_x=.16, font_size='13sp',
+                        on_release=lambda b: s.add_tile())
+        s.tile_spinner.bind(text=s.update_tile_dimensions)
+        for widget in (s.tile_spinner,w_col,d_col,h_col,tile_add):
+            tile_row.add_widget(widget)
+        root.add_widget(tile_row)
+        root.add_widget(s.view); root.add_widget(s.status)
         rows=[['Box','Cylinder','Next','Delete'],['X-','X+','Y-','Y+'],['Z-','Z+','Rotate','Zoom'],
               ['Wide','Deep','Tall','Smaller'],['Export OBJ','Export FBX','Connect']]
         for r in rows:
@@ -58,6 +88,20 @@ class Modeller(App):
             for n in r: row.add_widget(Button(text=n, on_release=lambda b: s.press(b.text)))
             root.add_widget(row)
         return root
+    def update_tile_dimensions(s, spinner, value):
+        dims=s.tile_presets.get(value)
+        if dims:
+            s.tile_w.text=str(dims[0]); s.tile_d.text=str(dims[1]); s.tile_h.text=str(dims[2])
+    def add_tile(s):
+        try:
+            dims=[float(field.text) for field in (s.tile_w,s.tile_d,s.tile_h)]
+            if any(not math.isfinite(v) or v<=0 or v>10000 for v in dims):
+                raise ValueError('Dimensions must be between 0 and 10000 mm')
+            s.run_cmd({'cmd':'add','kind':'box',
+                       'size':[v/1000.0 for v in dims],
+                       'tile_type':s.tile_spinner.text})
+        except Exception as e:
+            s.status.text=('error: %s'%e)[:60]
     def press(s,n):
         if n in ('Box','Cylinder'): s.run_cmd({'cmd':'add','kind':n.lower()})
         elif n=='Next' and s.scene: s.sel=(s.sel+1)%len(s.scene)
@@ -76,7 +120,7 @@ class Modeller(App):
         try:
             k=c['cmd']
             if k=='add':
-                s.scene.append(model.new(c.get('kind','box'),c.get('size'),c.get('pos'),c.get('rot',0))); s.sel=len(s.scene)-1
+                s.scene.append(model.new(c.get('kind','box'),c.get('size'),c.get('pos'),c.get('rot',0),c.get('tile_type'))); s.sel=len(s.scene)-1
                 out='added object %d'%s.sel
             elif k in ('transform','delete'):
                 i=c['index']

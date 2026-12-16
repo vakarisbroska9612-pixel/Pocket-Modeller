@@ -1,7 +1,10 @@
 import math
-def new(kind,size=None,pos=None,rot=0):
+def new(kind,size=None,pos=None,rot=0,tile_type=None):
     size=list(size or [1,1,.5])
-    return {'kind':kind,'size':size,'pos':list(pos or [0,0,size[2]/2]),'rot':rot}
+    obj={'kind':kind,'size':size,'pos':list(pos or [0,0,size[2]/2]),'rot':rot}
+    if tile_type:
+        obj['tile_type']=tile_type
+    return obj
 
 def mesh(o):
     """Vertices (metres, Z up) and outward-facing polygons."""
