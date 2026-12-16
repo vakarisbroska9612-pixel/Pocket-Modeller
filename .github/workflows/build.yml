@@ -10,6 +10,7 @@ jobs:
     env:
       ANDROID_HOME: /home/runner/.buildozer/android/platform/android-sdk
       ANDROID_SDK_ROOT: /home/runner/.buildozer/android/platform/android-sdk
+      APP_ANDROID_SKIP_UPDATE: "true"
 
     steps:
       - name: Checkout repository
@@ -43,18 +44,40 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Prepare SDK for Buildozer
+      - name: Prepare Android SDK for Buildozer
         run: |
           mkdir -p "$ANDROID_HOME/tools/bin"
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
-          echo "Found sdkmanager: $SDKMANAGER"
-          test -n "$SDKMANAGER"
-          ln -sf "$SDKMANAGER" "$ANDROID_HOME/tools/bin/sdkmanager"
-          yes | "$ANDROID_HOME/tools/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses || true
-          "$ANDROID_HOME/tools/bin/sdkmanager" --sdk_root="$ANDROID_HOME" \
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+
+          CMD_TOOLS=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
+          if [ -z "$CMD_TOOLS" ]; then
+            echo "ERROR: sdkmanager was not found"
+            exit 1
+          fi
+
+          CMD_DIR=$(dirname "$CMD_TOOLS")
+          echo "Using command-line tools: $CMD_DIR"
+
+          mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
+          ln -sfn "$CMD_DIR" "$ANDROID_HOME/cmdline-tools/latest/bin-tools"
+
+          if [ ! -e "$ANDROID_HOME/cmdline-tools/latest/bin" ]; then
+            ln -sfn "$CMD_DIR" "$ANDROID_HOME/cmdline-tools/latest"
+          fi
+
+          ln -sfn "$CMD_TOOLS" "$ANDROID_HOME/tools/bin/sdkmanager"
+          ln -sfn "$CMD_DIR/avdmanager" "$ANDROID_HOME/tools/bin/avdmanager"
+
+          yes | "$CMD_TOOLS" --sdk_root="$ANDROID_HOME" --licenses || true
+
+          "$CMD_TOOLS" --sdk_root="$ANDROID_HOME" \
             "platform-tools" \
             "platforms;android-34" \
             "build-tools;34.0.0"
+
+          echo "Checking SDK tools:"
+          ls -l "$ANDROID_HOME/cmdline-tools/latest/"
+          ls -l "$ANDROID_HOME/build-tools/34.0.0/aidl"
 
       - name: Build APK
         run: buildozer -v android debug
