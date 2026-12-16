@@ -7,7 +7,7 @@ source.dir = .
 source.include_exts = py
 source.exclude_patterns = relay.py
 version = 0.2
-requirements = python3,kivy==2.3.0,pyjnius,openssl,certifi
+requirements = python3==3.12.10,hostpython3==3.12.10,kivy==2.3.0,pyjnius,openssl,certifi
 orientation = portrait
 android.permissions = INTERNET
 android.api = 34
